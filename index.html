@@ -6,6 +6,7 @@ main{max-width:680px;margin:auto;padding:24px}h1{letter-spacing:.2em;font-weight
 input,select,button{width:100%;padding:12px;margin:6px 0;border-radius:6px;border:1px solid #45474d;background:var(--panel);color:var(--text);font:inherit}
 button{background:var(--gold);color:#1b1c1f;border:0;font-weight:600}button.alt{background:none;color:var(--mute)}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid div{background:var(--panel);padding:14px;border-radius:8px}.grid b{display:block;font-size:24px;color:var(--gold)}
+li button{width:auto;padding:6px 14px;margin:4px;font-size:14px}
 [hidden]{display:none!important}#msg{color:var(--gold)}
 </style></head><body><main><h1>NEXORA</h1><p id="msg" role="status"></p>
 <form id="auth" hidden><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
@@ -14,7 +15,11 @@ button{background:var(--gold);color:#1b1c1f;border:0;font-weight:600}button.alt{
 <select name="sector"><option>Salon</option><option>Clinic</option><option>Hotel</option><option>Restaurant</option><option>Real estate</option><option>Online store</option><option>Freelancer</option><option>Other</option></select><button>Create business</button></form>
 <section id="dash" hidden><h2 id="biz"></h2><div class="grid" id="stats"></div>
 <form id="service"><h3>Add a service</h3><input name="name" placeholder="Service name" required><input name="price" type="number" min="0" step="0.01" placeholder="Price" required><input name="minutes" type="number" min="1" placeholder="Duration in minutes" required><button>Save service</button></form>
-<ul id="list"></ul><button id="out" class="alt">Sign out</button></section></main>
+<ul id="list"></ul>
+<form id="customer"><h3>Add a customer</h3><input name="name" placeholder="Customer name" required><input name="phone" type="tel" placeholder="Phone"><button>Save customer</button></form>
+<ul id="customers"></ul>
+<form id="appointment"><h3>Book an appointment</h3><select name="customer_id" id="pickC" required></select><select name="minutes" id="pickS" required></select><input name="when" type="datetime-local" required><button>Book</button></form>
+<ul id="appts"></ul><button id="out" class="alt">Sign out</button></section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Put your Supabase URL and the public "anon" key here. NEVER the service_role key.
@@ -33,6 +38,19 @@ async function load(){say('');
  const sub=await db.from('subscriptions').select('plan_id').single();
  $('stats').replaceChildren(...[['Customers',c],['Appointments',a],['Services',s],['Plan',sub.data?.plan_id??'?']].map(([k,v])=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(b,k);return d}));
  const {data:rows}=await db.from('services').select('name,price,minutes');
+ const {data:cs}=await db.from('customers').select('id,name,phone').order('name');
+ const {data:ap,error:apErr}=await db.from('appointments').select('id,starts_at,status,customer_id').order('starts_at'); if(apErr) say(apErr.message);
+ const opt=(v,t)=>new Option(t,v), li=t=>{const e=document.createElement('li');e.textContent=t;return e};
+ $('pickC').replaceChildren(opt('','Choose a customer'),...(cs||[]).map(c=>opt(c.id,c.name)));
+ $('pickS').replaceChildren(opt('','Choose a service'),...(rows||[]).map(r=>opt(r.minutes,r.name)));
+ $('customers').replaceChildren(...(cs||[]).map(c=>li(`${c.name} ${c.phone||''}`)));
+ $('appts').replaceChildren(...(ap||[]).map(a=>{
+  const name=(cs||[]).find(c=>c.id===a.customer_id)?.name||'';
+  const e=li(`${new Date(a.starts_at).toLocaleString()} | ${name} | ${a.status} `);
+  if(a.status==='pending'||a.status==='confirmed') [['Confirm','confirmed'],['Done','done'],['Cancel','cancelled']].filter(x=>x[1]!==a.status).forEach(([label,status])=>{
+   const b=document.createElement('button');b.type='button';b.textContent=label;
+   b.onclick=async()=>{const {error}=await db.from('appointments').update({status}).eq('id',a.id); if(error) return say(error.message); load()};e.append(b)});
+  return e}));
  $('list').replaceChildren(...(rows||[]).map(r=>{const li=document.createElement('li');li.textContent=`${r.name}: ${r.price} (${r.minutes} min)`;return li}));
 }
 const on=(id,fn)=>$(id).addEventListener('submit',async e=>{e.preventDefault();say('Working…');const f=Object.fromEntries(new FormData(e.target));
@@ -40,6 +58,10 @@ const on=(id,fn)=>$(id).addEventListener('submit',async e=>{e.preventDefault();s
 on('auth',async(f,btn)=>{ if(btn?.value==='up'){const r=await db.auth.signUp(f);return {error:r.error,note:!r.error&&!r.data.session?'Check your email to confirm your account.':''}} return db.auth.signInWithPassword(f)});
 on('setup',f=>db.rpc('create_business',{p_name:f.name,p_sector:f.sector,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone}));
 on('service',f=>db.from('services').insert({...f,business_id:biz}));
+on('customer',f=>db.from('customers').insert({...f,business_id:biz}));
+on('appointment',async f=>{const start=new Date(f.when), end=new Date(start.getTime()+Number(f.minutes)*60000);
+ const r=await db.from('appointments').insert({business_id:biz,customer_id:f.customer_id,starts_at:start.toISOString(),ends_at:end.toISOString()});
+ if(r.error?.code==='23P01') return {note:'This time is already booked. Choose another time.'}; return r});
 $('out').onclick=async()=>{await db.auth.signOut();load()};
 load();}
 </script></body></html>
