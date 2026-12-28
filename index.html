@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NEXORA</title><style>
 :root{--bg:#1b1c1f;--panel:#25272b;--gold:#c2a56b;--text:#f6f5f2;--mute:#9a9da3}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
@@ -8,7 +8,7 @@ button{background:var(--gold);color:#1b1c1f;border:0;font-weight:600}button.alt{
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid div{background:var(--panel);padding:14px;border-radius:8px}.grid b{display:block;font-size:24px;color:var(--gold)}
 li button{width:auto;padding:6px 14px;margin:4px;font-size:14px}
 [hidden]{display:none!important}#msg{color:var(--gold)}
-</style></head><body><main><h1>NEXORA</h1><p id="msg" role="status"></p>
+</style></head><body><main><h1>NEXORA</h1><button id="lang" type="button" class="alt"></button><p id="msg" role="status"></p>
 <form id="auth" hidden><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password (8+ characters)" minlength="8" required>
 <button value="in">Sign in</button><button value="up" class="alt">Create account</button></form>
 <form id="setup" hidden><h2>Set up your business</h2><input name="name" placeholder="Business name" minlength="2" maxlength="80" required>
@@ -18,16 +18,38 @@ li button{width:auto;padding:6px 14px;margin:4px;font-size:14px}
 <ul id="list"></ul>
 <form id="customer"><h3>Add a customer</h3><input name="name" placeholder="Customer name" required><input name="phone" type="tel" placeholder="Phone"><button>Save customer</button></form>
 <ul id="customers"></ul>
-<form id="appointment"><h3>Book an appointment</h3><select name="customer_id" id="pickC" required></select><select name="minutes" id="pickS" required></select><input name="when" type="datetime-local" required><button>Book</button></form>
-<ul id="appts"></ul><button id="out" class="alt">Sign out</button></section></main>
+<form id="appointment"><h3>Book an appointment</h3><select name="customer_id" id="pickC" required></select><select name="service_id" id="pickS" required></select><input name="when" type="datetime-local" required><button>Book</button></form>
+<ul id="appts"></ul><form id="hours"><h3>Working hours</h3><select name="day"><option value="0">Sunday</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option></select><input name="opens" type="time" required><input name="closes" type="time" required><button>Save hours</button></form><ul id="hourList"></ul>
+<form id="staffF"><h3>Staff</h3><input name="name" placeholder="Staff name" required><button>Add staff</button></form><ul id="staffList"></ul>
+<form id="faq"><h3>Receptionist: ready answers</h3><input name="question" placeholder="Question" required><input name="answer" placeholder="Answer" required><button>Save answer</button></form><ul id="faqList"></ul>
+<input id="ask" placeholder="Try a customer question"><p id="reply"></p>
+<h3>Automation</h3><button id="auto" type="button"></button>
+<h3>Report</h3><ul id="report"></ul>
+<h3>Marketing (template, not AI)</h3><button id="post" type="button">Write a post</button><p id="postText"></p>
+<h3>Not active yet</h3><p>Artificial intelligence, WhatsApp, Telegram, email, Google Calendar and online payment are not connected.</p>
+<h3>Today</h3><ul id="today"></ul>
+<h3>Activity log</h3><ul id="logs"></ul>
+<h3>Plans</h3><ul id="plans"></ul><p>Online payment is not active yet.</p>
+<button id="out" class="alt">Sign out</button></section></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // Put your Supabase URL and the public "anon" key here. NEVER the service_role key.
 const URL_='https://wxwgpvuvrfjhsxvzngij.supabase.co', KEY='sb_publishable_1xN8UwjpsTaZi_3I96C3VA_68Dl5L7i';
-const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t||'';
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t?tr(t):'';
+let lang='ar'; try{lang=localStorage.getItem('lang')||'ar'}catch(e){}
+const AR={'Email':'البريد الإلكتروني','Password (8+ characters)':'كلمة المرور (8 أحرف على الأقل)','Sign in':'تسجيل الدخول','Create account':'إنشاء حساب','Set up your business':'إعداد نشاطك','Business name':'اسم النشاط','Salon':'صالون','Clinic':'عيادة','Hotel':'فندق','Restaurant':'مطعم','Real estate':'عقارات','Online store':'متجر إلكتروني','Freelancer':'مستقل','Other':'أخرى','Create business':'إنشاء النشاط','Customers':'العملاء','Appointments':'المواعيد','Services':'الخدمات','Plan':'الباقة','trial':'تجريبية','Add a service':'إضافة خدمة','Service name':'اسم الخدمة','Price':'السعر','Duration in minutes':'المدة بالدقائق','Save service':'حفظ الخدمة','Add a customer':'إضافة عميل','Customer name':'اسم العميل','Phone':'الهاتف','Save customer':'حفظ العميل','Book an appointment':'حجز موعد','Choose a customer':'اختيار العميل','Choose a service':'اختيار الخدمة','Book':'احجز','Confirm':'تأكيد','Done':'تم','Cancel':'إلغاء','pending':'في الانتظار','confirmed':'مؤكد','done':'منجز','cancelled':'ملغى','Today':'مواعيد اليوم','Activity log':'سجل العمليات','Plans':'الباقات','Online payment is not active yet.':'الدفع الإلكتروني غير مفعّل بعد.','Sign out':'تسجيل الخروج','Working…':'جارٍ التنفيذ…','This time is already booked. Choose another time.':'هذا الوقت محجوز. اختاري وقتًا آخر.','Check your email to confirm your account.':'افتحي بريدك لتأكيد الحساب.','INSERT services':'إضافة خدمة','INSERT customers':'إضافة عميل','INSERT appointments':'حجز موعد','UPDATE appointments':'تعديل موعد'};
+const tr=t=>lang==='ar'&&AR[t]||t, when=d=>new Date(d).toLocaleString(lang==='ar'?'ar-DZ':'en-GB',{dateStyle:'medium',timeStyle:'short'});
+Object.assign(AR,{'Sunday':'الأحد','Monday':'الاثنين','Tuesday':'الثلاثاء','Wednesday':'الأربعاء','Thursday':'الخميس','Friday':'الجمعة','Saturday':'السبت','Working hours':'أوقات العمل','Save hours':'حفظ الأوقات','Staff':'الموظفون','Staff name':'اسم الموظف','Add staff':'إضافة موظف','Receptionist: ready answers':'موظف الاستقبال: أجوبة جاهزة','Question':'السؤال','Answer':'الجواب','Save answer':'حفظ الجواب','Try a customer question':'جرّبي سؤال زبون','No ready answer. A person should reply.':'لا يوجد جواب جاهز. يجب أن يرد شخص.','Automation':'الأتمتة','Auto-confirm new bookings: ON':'تأكيد الحجوزات الجديدة تلقائيًا: مفعّل','Auto-confirm new bookings: OFF':'تأكيد الحجوزات الجديدة تلقائيًا: متوقف','Report':'التقرير','Completed appointments':'المواعيد المنجزة','Pending appointments':'المواعيد المعلقة','Revenue':'الإيرادات','Marketing (template, not AI)':'التسويق (قالب جاهز، وليس ذكاءً اصطناعيًا)','Write a post':'اكتب منشورًا','Not active yet':'غير مفعّل بعد','Artificial intelligence, WhatsApp, Telegram, email, Google Calendar and online payment are not connected.':'الذكاء الاصطناعي وواتساب وتيليجرام والبريد وتقويم Google والدفع الإلكتروني غير مربوطة.','Outside working hours.':'خارج أوقات العمل.'});
+let svc=[], faqs=[], rule=null;
+function localize(){if(lang!=='ar')return; const w=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT); let n; while(n=w.nextNode()){const k=n.nodeValue.trim(); if(AR[k]) n.nodeValue=AR[k]}
+ document.querySelectorAll('[placeholder]').forEach(e=>e.placeholder=tr(e.placeholder))}
+document.documentElement.lang=lang; document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+$('lang').textContent=lang==='ar'?'English':'العربية';
+$('lang').onclick=()=>{try{localStorage.setItem('lang',lang==='ar'?'en':'ar')}catch(e){} location.reload()};
+localize();
 if(URL_.startsWith('YOUR')){say('Not connected yet: add your Supabase URL and anon key.');}else{
 const db=supabase.createClient(URL_,KEY); let biz;
-const show=id=>['auth','setup','dash'].forEach(x=>$(x).hidden=x!==id);
+const show=id=>{['auth','setup','dash'].forEach(x=>$(x).hidden=x!==id);localize()};
 async function load(){say('');
  const {data:{session}}=await db.auth.getSession(); if(!session) return show('auth');
  const {data,error}=await db.from('businesses').select('id,name').maybeSingle();
@@ -37,20 +59,28 @@ async function load(){say('');
  const [c,a,s]=await Promise.all(['customers','appointments','services'].map(count));
  const sub=await db.from('subscriptions').select('plan_id').single();
  $('stats').replaceChildren(...[['Customers',c],['Appointments',a],['Services',s],['Plan',sub.data?.plan_id??'?']].map(([k,v])=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=v;d.append(b,k);return d}));
- const {data:rows}=await db.from('services').select('name,price,minutes');
+ const {data:rows}=await db.from('services').select('id,name,price,minutes');
  const {data:cs}=await db.from('customers').select('id,name,phone').order('name');
- const {data:ap,error:apErr}=await db.from('appointments').select('id,starts_at,status,customer_id').order('starts_at'); if(apErr) say(apErr.message);
+ const {data:ap,error:apErr}=await db.from('appointments').select('id,starts_at,status,customer_id,service_id').order('starts_at'); if(apErr) say(apErr.message);
  const opt=(v,t)=>new Option(t,v), li=t=>{const e=document.createElement('li');e.textContent=t;return e};
  $('pickC').replaceChildren(opt('','Choose a customer'),...(cs||[]).map(c=>opt(c.id,c.name)));
- $('pickS').replaceChildren(opt('','Choose a service'),...(rows||[]).map(r=>opt(r.minutes,r.name)));
+ $('pickS').replaceChildren(opt('','Choose a service'),...(rows||[]).map(r=>opt(r.id,r.name)));
  $('customers').replaceChildren(...(cs||[]).map(c=>li(`${c.name} ${c.phone||''}`)));
  $('appts').replaceChildren(...(ap||[]).map(a=>{
   const name=(cs||[]).find(c=>c.id===a.customer_id)?.name||'';
-  const e=li(`${new Date(a.starts_at).toLocaleString()} | ${name} | ${a.status} `);
+  const e=li(`${when(a.starts_at)} | ${name} | ${tr(a.status)} `);
   if(a.status==='pending'||a.status==='confirmed') [['Confirm','confirmed'],['Done','done'],['Cancel','cancelled']].filter(x=>x[1]!==a.status).forEach(([label,status])=>{
    const b=document.createElement('button');b.type='button';b.textContent=label;
    b.onclick=async()=>{const {error}=await db.from('appointments').update({status}).eq('id',a.id); if(error) return say(error.message); load()};e.append(b)});
   return e}));
+ const day=new Date().toDateString();
+ $('today').replaceChildren(...(ap||[]).filter(a=>a.status!=='cancelled'&&new Date(a.starts_at).toDateString()===day).map(a=>li(`${when(a.starts_at)} | ${(cs||[]).find(c=>c.id===a.customer_id)?.name||''}`)));
+ const {data:lg}=await db.from('activity_logs').select('action,created_at').order('created_at',{ascending:false}).limit(10);
+ $('logs').replaceChildren(...(lg||[]).map(l=>li(`${tr(l.action)} | ${when(l.created_at)}`)));
+ const {data:pl}=await db.from('plans').select('name,price_usd').gt('price_usd',0).order('price_usd');
+ $('plans').replaceChildren(...(pl||[]).map(x=>li(`${x.name}: ${x.price_usd} USD`)));
+ await extra(rows||[],ap||[]);
+ localize();
  $('list').replaceChildren(...(rows||[]).map(r=>{const li=document.createElement('li');li.textContent=`${r.name}: ${r.price} (${r.minutes} min)`;return li}));
 }
 const on=(id,fn)=>$(id).addEventListener('submit',async e=>{e.preventDefault();say('Working…');const f=Object.fromEntries(new FormData(e.target));
@@ -59,9 +89,33 @@ on('auth',async(f,btn)=>{ if(btn?.value==='up'){const r=await db.auth.signUp(f);
 on('setup',f=>db.rpc('create_business',{p_name:f.name,p_sector:f.sector,p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone}));
 on('service',f=>db.from('services').insert({...f,business_id:biz}));
 on('customer',f=>db.from('customers').insert({...f,business_id:biz}));
-on('appointment',async f=>{const start=new Date(f.when), end=new Date(start.getTime()+Number(f.minutes)*60000);
- const r=await db.from('appointments').insert({business_id:biz,customer_id:f.customer_id,starts_at:start.toISOString(),ends_at:end.toISOString()});
+on('appointment',async f=>{const start=new Date(f.when), mins=svc.find(x=>x.id===f.service_id).minutes, end=new Date(start.getTime()+mins*60000);
+ const h=await db.from('hours').select('day,opens,closes'); if(h.error) return h;
+ if(h.data.length){const d=h.data.find(x=>x.day===start.getDay()), t=x=>x.toTimeString().slice(0,8);
+  if(!d||end.toDateString()!==start.toDateString()||t(start)<d.opens||t(end)>d.closes) return {note:'Outside working hours.'}}
+ const r=await db.from('appointments').insert({business_id:biz,customer_id:f.customer_id,service_id:f.service_id,status:rule?.enabled?'confirmed':'pending',starts_at:start.toISOString(),ends_at:end.toISOString()});
  if(r.error?.code==='23P01') return {note:'This time is already booked. Choose another time.'}; return r});
+async function extra(rows,ap){svc=rows;
+ const q=await Promise.all([db.from('hours').select('day,opens,closes').order('day'),db.from('staff').select('name'),db.from('faqs').select('question,answer'),db.from('rules').select('id,enabled').limit(1)]);
+ const bad=q.find(r=>r.error); if(bad) return say(bad.error.message);
+ const [h,st,fq,ru]=q.map(r=>r.data); faqs=fq; rule=ru[0]||null;
+ const fill=(id,arr)=>$(id).replaceChildren(...arr.map(t=>{const e=document.createElement('li');e.textContent=t;return e}));
+ const names=[...$('hours').day.options].map(o=>o.textContent);
+ fill('hourList',h.map(x=>`${names[x.day]}: ${x.opens.slice(0,5)} - ${x.closes.slice(0,5)}`));
+ fill('staffList',st.map(x=>x.name)); fill('faqList',fq.map(x=>`${x.question}: ${x.answer}`));
+ $('auto').textContent=`Auto-confirm new bookings: ${rule?.enabled?'ON':'OFF'}`;
+ const done=ap.filter(a=>a.status==='done');
+ fill('report',[['Completed appointments',done.length],['Pending appointments',ap.filter(a=>a.status==='pending').length],['Revenue',done.reduce((n,a)=>n+Number(rows.find(r=>r.id===a.service_id)?.price||0),0)]].map(([k,v])=>`${tr(k)}: ${v}`));}
+on('hours',f=>db.from('hours').upsert({...f,day:Number(f.day),business_id:biz},{onConflict:'business_id,day'}));
+on('staffF',f=>db.from('staff').insert({...f,business_id:biz}));
+on('faq',f=>db.from('faqs').insert({...f,business_id:biz}));
+$('ask').oninput=()=>{const words=$('ask').value.toLowerCase().split(/\s+/).filter(w=>w.length>2);
+ const score=x=>words.filter(w=>x.question.toLowerCase().includes(w)).length;
+ const best=[...faqs].sort((a,b)=>score(b)-score(a))[0];
+ $('reply').textContent=!words.length?'':best&&score(best)?best.answer:tr('No ready answer. A person should reply.')};
+$('auto').onclick=async()=>{const r=rule?await db.from('rules').update({enabled:!rule.enabled}).eq('id',rule.id):await db.from('rules').insert({business_id:biz,trigger_on:'appointment_created',action:'confirm'}); if(r.error) return say(r.error.message); load()};
+$('post').onclick=()=>{const list=svc.map(x=>`${x.name}: ${x.price}`).join('\n'), n=$('biz').textContent;
+ $('postText').style.whiteSpace='pre-line'; $('postText').textContent=lang==='ar'?`✨ ${n}\nخدماتنا:\n${list}\nاحجزي موعدك الآن!`:`✨ ${n}\nOur services:\n${list}\nBook your appointment today!`};
 $('out').onclick=async()=>{await db.auth.signOut();load()};
 load();}
 </script></body></html>
